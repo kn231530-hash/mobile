@@ -1,0 +1,6 @@
+{
+  "name": "SplitWay",
+  "description": "Group bill-splitter and travel expense tracker with multi-currency logging, unequal item splits, and settle-up summaries.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

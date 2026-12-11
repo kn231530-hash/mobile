@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">SplitWay</string>
+    <string name="tagline">Split travel bills across currencies without the math headache.</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="new_trip">New Trip</string>
+    <string name="add_expense">Add Expense</string>
+    <string name="tab_expenses">Expenses</string>
+    <string name="tab_settle_up">Settle Up</string>
+    <string name="tab_group">Group &amp; FX</string>
+    <string name="empty_trips_title">No trips yet</string>
+    <string name="empty_trips_subtitle">Create a trip group to log multi-currency costs, split bills unequally, and see who owes whom.</string>
+    <string name="empty_expenses_title">No expenses logged</string>
+    <string name="empty_expenses_subtitle">Add your first hotel, meal, transit pass, or itemized receipt to start tracking.</string>
+    <string name="all_settled_title">All settled up</string>
+    <string name="all_settled_subtitle">Every traveler in this trip has a zero net balance.</string>
+</resources>

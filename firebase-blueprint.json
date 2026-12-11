@@ -1,0 +1,336 @@
+{
+  "entities": {
+    "Trip": {
+      "title": "Trip",
+      "description": "A shared travel group with a base currency, member UIDs, and optional custom FX rates.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the trip creator."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list (1-20) of authorized Firebase Auth UIDs."
+        },
+        "title": {
+          "type": "string",
+          "description": "Trip name (1-80 characters)."
+        },
+        "destination": {
+          "type": "string",
+          "description": "Optional destination subtitle (0-80 characters)."
+        },
+        "baseCurrency": {
+          "type": "string",
+          "description": "3-letter ISO currency code used for settle-up summaries."
+        },
+        "categoryTheme": {
+          "type": "string",
+          "enum": ["CITY", "BEACH", "MOUNTAIN", "ROADTRIP", "FOOD"],
+          "description": "Visual theme tag for the trip card."
+        },
+        "customRates": {
+          "type": "object",
+          "description": "Optional map of currency code to exchange rate relative to baseCurrency."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the trip was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the trip was last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["ownerId", "memberUids", "title", "baseCurrency", "categoryTheme", "createdAt", "updatedAt"]
+    },
+    "Companion": {
+      "title": "Companion",
+      "description": "A travel participant inside a trip whose expenses and balances are tracked.",
+      "type": "object",
+      "properties": {
+        "tripId": {
+          "type": "string",
+          "description": "Parent trip document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who added this companion."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized authorized UIDs from the parent trip."
+        },
+        "name": {
+          "type": "string",
+          "description": "Participant display name (1-40 characters)."
+        },
+        "colorToken": {
+          "type": "string",
+          "enum": ["TEAL", "TERRACOTTA", "AMBER", "INDIGO", "PLUM", "SAGE", "CORAL", "SLATE"],
+          "description": "Avatar badge color token."
+        },
+        "linkedUid": {
+          "type": "string",
+          "description": "Optional Firebase Auth UID linked to this companion."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["tripId", "ownerId", "memberUids", "name", "colorToken", "createdAt", "updatedAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "A shared multi-currency expense with equal or unequal per-companion allocations.",
+      "type": "object",
+      "properties": {
+        "tripId": {
+          "type": "string",
+          "description": "Parent trip document ID."
+        },
+        "createdByUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who logged the expense."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized authorized UIDs from the parent trip."
+        },
+        "title": {
+          "type": "string",
+          "description": "Expense title or merchant (1-100 characters)."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["FOOD", "LODGING", "TRANSIT", "ACTIVITY", "SHOPPING", "OTHER"]
+        },
+        "currencyCode": {
+          "type": "string",
+          "description": "3-letter ISO currency code for the expense."
+        },
+        "amountMinor": {
+          "type": "integer",
+          "description": "Total amount in minor units of currencyCode."
+        },
+        "exchangeRateToBase": {
+          "type": "number",
+          "description": "Conversion multiplier from 1 major unit of currencyCode to 1 major unit of trip baseCurrency."
+        },
+        "baseAmountMinor": {
+          "type": "integer",
+          "description": "Total converted amount in minor units of trip baseCurrency."
+        },
+        "paidByCompanionId": {
+          "type": "string",
+          "description": "Companion ID of the person who paid."
+        },
+        "splitMode": {
+          "type": "string",
+          "enum": ["EQUAL", "EXACT", "SHARES", "PERCENT", "ITEMIZED"]
+        },
+        "allocationsMinor": {
+          "type": "object",
+          "description": "Map of companionId to owed amount in minor units of currencyCode."
+        },
+        "splitWeights": {
+          "type": "object",
+          "description": "Optional map of companionId to share weight or percentage."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional expense note (0-300 characters)."
+        },
+        "expenseDateMillis": {
+          "type": "integer",
+          "description": "Expense date in UTC epoch milliseconds."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "tripId",
+        "createdByUid",
+        "memberUids",
+        "title",
+        "category",
+        "currencyCode",
+        "amountMinor",
+        "exchangeRateToBase",
+        "baseAmountMinor",
+        "paidByCompanionId",
+        "splitMode",
+        "allocationsMinor",
+        "expenseDateMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExpenseItem": {
+      "title": "ExpenseItem",
+      "description": "An individual itemized receipt row assigned to one or more companions.",
+      "type": "object",
+      "properties": {
+        "expenseId": {
+          "type": "string",
+          "description": "Parent expense document ID."
+        },
+        "tripId": {
+          "type": "string",
+          "description": "Parent trip document ID."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized authorized UIDs from the parent trip."
+        },
+        "label": {
+          "type": "string",
+          "description": "Line item description (1-80 characters)."
+        },
+        "amountMinor": {
+          "type": "integer",
+          "description": "Line item cost in minor units of the parent expense currencyCode."
+        },
+        "assignedCompanionIds": {
+          "type": "array",
+          "description": "Bounded list (1-20) of companion IDs sharing this item."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "expenseId",
+        "tripId",
+        "memberUids",
+        "label",
+        "amountMinor",
+        "assignedCompanionIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Settlement": {
+      "title": "Settlement",
+      "description": "A recorded payment between two companions to settle shared trip balances.",
+      "type": "object",
+      "properties": {
+        "tripId": {
+          "type": "string",
+          "description": "Parent trip document ID."
+        },
+        "createdByUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who recorded the settlement."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Denormalized authorized UIDs from the parent trip."
+        },
+        "fromCompanionId": {
+          "type": "string",
+          "description": "Payer companion ID."
+        },
+        "toCompanionId": {
+          "type": "string",
+          "description": "Recipient companion ID."
+        },
+        "currencyCode": {
+          "type": "string",
+          "description": "3-letter ISO currency code for the settlement payment."
+        },
+        "amountMinor": {
+          "type": "integer",
+          "description": "Payment amount in minor units of currencyCode."
+        },
+        "exchangeRateToBase": {
+          "type": "number",
+          "description": "Conversion multiplier to baseCurrency."
+        },
+        "baseAmountMinor": {
+          "type": "integer",
+          "description": "Converted amount in minor units of trip baseCurrency."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional payment note (0-200 characters)."
+        },
+        "settledAtMillis": {
+          "type": "integer",
+          "description": "Settlement timestamp in UTC epoch milliseconds."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "tripId",
+        "createdByUid",
+        "memberUids",
+        "fromCompanionId",
+        "toCompanionId",
+        "currencyCode",
+        "amountMinor",
+        "exchangeRateToBase",
+        "baseAmountMinor",
+        "settledAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/trips/{tripId}": {
+      "schema": { "$ref": "#/entities/Trip" },
+      "description": "Shared travel expense groups."
+    },
+    "/trips/{tripId}/companions/{companionId}": {
+      "schema": { "$ref": "#/entities/Companion" },
+      "description": "Travelers/participants within a trip."
+    },
+    "/trips/{tripId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Multi-currency expenses logged in a trip."
+    },
+    "/trips/{tripId}/expenses/{expenseId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/ExpenseItem" },
+      "description": "Itemized receipt rows for itemized unequal splits."
+    },
+    "/trips/{tripId}/settlements/{settlementId}": {
+      "schema": { "$ref": "#/entities/Settlement" },
+      "description": "Recorded settle-up payments between trip companions."
+    }
+  }
+}

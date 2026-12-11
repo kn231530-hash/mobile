@@ -1,0 +1,317 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidMemberUids(listVal) {
+      return listVal is list &&
+             listVal.size() >= 1 &&
+             listVal.size() <= 20 &&
+             listVal[0] is string &&
+             listVal[0].size() >= 1 &&
+             listVal[0].size() <= 128;
+    }
+
+    function isValidTimestamps(data) {
+      return data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isTripMember(tripId) {
+      return exists(/databases/$(database)/documents/trips/$(tripId)) &&
+             request.auth.uid in get(/databases/$(database)/documents/trips/$(tripId)).data.memberUids;
+    }
+
+    function isTripOwner(tripId) {
+      return exists(/databases/$(database)/documents/trips/$(tripId)) &&
+             get(/databases/$(database)/documents/trips/$(tripId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidTrip(data) {
+      return data.ownerId is string &&
+             data.ownerId.size() >= 1 &&
+             data.ownerId.size() <= 128 &&
+             isValidMemberUids(data.memberUids) &&
+             data.ownerId in data.memberUids &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 80 &&
+             (!('destination' in data) || (data.destination is string && data.destination.size() <= 80)) &&
+             data.baseCurrency is string &&
+             data.baseCurrency.size() == 3 &&
+             data.baseCurrency.matches('^[A-Z]{3}$') &&
+             data.categoryTheme in ['CITY', 'BEACH', 'MOUNTAIN', 'ROADTRIP', 'FOOD'] &&
+             (!('customRates' in data) || (data.customRates is map && data.customRates.size() <= 30)) &&
+             isValidTimestamps(data);
+    }
+
+    function isValidCompanion(data, tripId) {
+      return data.tripId == tripId &&
+             data.ownerId is string &&
+             data.ownerId.size() >= 1 &&
+             data.ownerId.size() <= 128 &&
+             isValidMemberUids(data.memberUids) &&
+             data.name is string &&
+             data.name.size() >= 1 &&
+             data.name.size() <= 40 &&
+             data.colorToken in ['TEAL', 'TERRACOTTA', 'AMBER', 'INDIGO', 'PLUM', 'SAGE', 'CORAL', 'SLATE'] &&
+             (!('linkedUid' in data) || (data.linkedUid is string && data.linkedUid.size() >= 1 && data.linkedUid.size() <= 128)) &&
+             isValidTimestamps(data);
+    }
+
+    function isValidExpense(data, tripId) {
+      return data.tripId == tripId &&
+             data.createdByUid is string &&
+             data.createdByUid.size() >= 1 &&
+             data.createdByUid.size() <= 128 &&
+             isValidMemberUids(data.memberUids) &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 100 &&
+             data.category in ['FOOD', 'LODGING', 'TRANSIT', 'ACTIVITY', 'SHOPPING', 'OTHER'] &&
+             data.currencyCode is string &&
+             data.currencyCode.size() == 3 &&
+             data.currencyCode.matches('^[A-Z]{3}$') &&
+             data.amountMinor is int &&
+             data.amountMinor > 0 &&
+             data.amountMinor <= 100000000000 &&
+             data.exchangeRateToBase is number &&
+             data.exchangeRateToBase > 0 &&
+             data.exchangeRateToBase <= 1000000 &&
+             data.baseAmountMinor is int &&
+             data.baseAmountMinor >= 0 &&
+             data.baseAmountMinor <= 100000000000 &&
+             data.paidByCompanionId is string &&
+             data.paidByCompanionId.size() >= 1 &&
+             data.paidByCompanionId.size() <= 128 &&
+             data.splitMode in ['EQUAL', 'EXACT', 'SHARES', 'PERCENT', 'ITEMIZED'] &&
+             data.allocationsMinor is map &&
+             data.allocationsMinor.size() >= 1 &&
+             data.allocationsMinor.size() <= 30 &&
+             (!('splitWeights' in data) || (data.splitWeights is map && data.splitWeights.size() <= 30)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+             data.expenseDateMillis is int &&
+             data.expenseDateMillis > 0 &&
+             isValidTimestamps(data);
+    }
+
+    function isValidExpenseItem(data, tripId, expenseId) {
+      return data.tripId == tripId &&
+             data.expenseId == expenseId &&
+             isValidMemberUids(data.memberUids) &&
+             data.label is string &&
+             data.label.size() >= 1 &&
+             data.label.size() <= 80 &&
+             data.amountMinor is int &&
+             data.amountMinor > 0 &&
+             data.amountMinor <= 100000000000 &&
+             data.assignedCompanionIds is list &&
+             data.assignedCompanionIds.size() >= 1 &&
+             data.assignedCompanionIds.size() <= 20 &&
+             data.assignedCompanionIds[0] is string &&
+             data.assignedCompanionIds[0].size() >= 1 &&
+             data.assignedCompanionIds[0].size() <= 128 &&
+             isValidTimestamps(data);
+    }
+
+    function isValidSettlement(data, tripId) {
+      return data.tripId == tripId &&
+             data.createdByUid is string &&
+             data.createdByUid.size() >= 1 &&
+             data.createdByUid.size() <= 128 &&
+             isValidMemberUids(data.memberUids) &&
+             data.fromCompanionId is string &&
+             data.fromCompanionId.size() >= 1 &&
+             data.fromCompanionId.size() <= 128 &&
+             data.toCompanionId is string &&
+             data.toCompanionId.size() >= 1 &&
+             data.toCompanionId.size() <= 128 &&
+             data.fromCompanionId != data.toCompanionId &&
+             data.currencyCode is string &&
+             data.currencyCode.size() == 3 &&
+             data.currencyCode.matches('^[A-Z]{3}$') &&
+             data.amountMinor is int &&
+             data.amountMinor > 0 &&
+             data.amountMinor <= 100000000000 &&
+             data.exchangeRateToBase is number &&
+             data.exchangeRateToBase > 0 &&
+             data.exchangeRateToBase <= 1000000 &&
+             data.baseAmountMinor is int &&
+             data.baseAmountMinor > 0 &&
+             data.baseAmountMinor <= 100000000000 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
+             data.settledAtMillis is int &&
+             data.settledAtMillis > 0 &&
+             isValidTimestamps(data);
+    }
+
+    match /trips/{tripId} {
+      allow get: if isSignedIn() && isValidId(tripId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(tripId) &&
+                       isValidTrip(incoming()) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().keys().hasAll(['ownerId', 'memberUids', 'title', 'baseCurrency', 'categoryTheme', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerId', 'memberUids', 'title', 'destination', 'baseCurrency', 'categoryTheme', 'customRates', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+                       isValidId(tripId) &&
+                       isValidTrip(incoming()) &&
+                       request.auth.uid in existing().memberUids &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'destination', 'baseCurrency', 'categoryTheme', 'customRates', 'updatedAt']) ||
+                         (request.auth.uid == existing().ownerId && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(tripId) && request.auth.uid == existing().ownerId;
+
+      match /companions/{companionId} {
+        allow get: if isSignedIn() && isValidId(tripId) && isValidId(companionId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(tripId) &&
+                         isValidId(companionId) &&
+                         isValidCompanion(incoming(), tripId) &&
+                         incoming().ownerId == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll(['tripId', 'ownerId', 'memberUids', 'name', 'colorToken', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['tripId', 'ownerId', 'memberUids', 'name', 'colorToken', 'linkedUid', 'createdAt', 'updatedAt']) &&
+                         isTripMember(tripId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(tripId) &&
+                         isValidId(companionId) &&
+                         isValidCompanion(incoming(), tripId) &&
+                         request.auth.uid in existing().memberUids &&
+                         incoming().tripId == existing().tripId &&
+                         incoming().ownerId == existing().ownerId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'colorToken', 'linkedUid', 'updatedAt']) ||
+                           (isTripOwner(tripId) && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+                         );
+
+        allow delete: if isSignedIn() && isValidId(tripId) && isValidId(companionId) && request.auth.uid in existing().memberUids;
+      }
+
+      match /expenses/{expenseId} {
+        allow get: if isSignedIn() && isValidId(tripId) && isValidId(expenseId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(tripId) &&
+                         isValidId(expenseId) &&
+                         isValidExpense(incoming(), tripId) &&
+                         incoming().createdByUid == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll(['tripId', 'createdByUid', 'memberUids', 'title', 'category', 'currencyCode', 'amountMinor', 'exchangeRateToBase', 'baseAmountMinor', 'paidByCompanionId', 'splitMode', 'allocationsMinor', 'expenseDateMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['tripId', 'createdByUid', 'memberUids', 'title', 'category', 'currencyCode', 'amountMinor', 'exchangeRateToBase', 'baseAmountMinor', 'paidByCompanionId', 'splitMode', 'allocationsMinor', 'splitWeights', 'notes', 'expenseDateMillis', 'createdAt', 'updatedAt']) &&
+                         isTripMember(tripId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(tripId) &&
+                         isValidId(expenseId) &&
+                         isValidExpense(incoming(), tripId) &&
+                         request.auth.uid in existing().memberUids &&
+                         incoming().tripId == existing().tripId &&
+                         incoming().createdByUid == existing().createdByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'currencyCode', 'amountMinor', 'exchangeRateToBase', 'baseAmountMinor', 'paidByCompanionId', 'splitMode', 'allocationsMinor', 'splitWeights', 'notes', 'expenseDateMillis', 'updatedAt']) ||
+                           (isTripOwner(tripId) && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+                         );
+
+        allow delete: if isSignedIn() && isValidId(tripId) && isValidId(expenseId) && request.auth.uid in existing().memberUids;
+
+        match /items/{itemId} {
+          allow get: if isSignedIn() && isValidId(tripId) && isValidId(expenseId) && isValidId(itemId) && request.auth.uid in existing().memberUids;
+          allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+          allow create: if isSignedIn() &&
+                           isValidId(tripId) &&
+                           isValidId(expenseId) &&
+                           isValidId(itemId) &&
+                           isValidExpenseItem(incoming(), tripId, expenseId) &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().keys().hasAll(['expenseId', 'tripId', 'memberUids', 'label', 'amountMinor', 'assignedCompanionIds', 'createdAt', 'updatedAt']) &&
+                           incoming().keys().hasOnly(['expenseId', 'tripId', 'memberUids', 'label', 'amountMinor', 'assignedCompanionIds', 'createdAt', 'updatedAt']) &&
+                           isTripMember(tripId) &&
+                           existsAfter(/databases/$(database)/documents/trips/$(tripId)/expenses/$(expenseId));
+
+          allow update: if isSignedIn() &&
+                           isValidId(tripId) &&
+                           isValidId(expenseId) &&
+                           isValidId(itemId) &&
+                           isValidExpenseItem(incoming(), tripId, expenseId) &&
+                           request.auth.uid in existing().memberUids &&
+                           incoming().tripId == existing().tripId &&
+                           incoming().expenseId == existing().expenseId &&
+                           incoming().createdAt == existing().createdAt &&
+                           (
+                             incoming().diff(existing()).affectedKeys().hasOnly(['label', 'amountMinor', 'assignedCompanionIds', 'updatedAt']) ||
+                             (isTripOwner(tripId) && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+                           );
+
+          allow delete: if isSignedIn() && isValidId(tripId) && isValidId(expenseId) && isValidId(itemId) && request.auth.uid in existing().memberUids;
+        }
+      }
+
+      match /settlements/{settlementId} {
+        allow get: if isSignedIn() && isValidId(tripId) && isValidId(settlementId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(tripId) &&
+                         isValidId(settlementId) &&
+                         isValidSettlement(incoming(), tripId) &&
+                         incoming().createdByUid == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll(['tripId', 'createdByUid', 'memberUids', 'fromCompanionId', 'toCompanionId', 'currencyCode', 'amountMinor', 'exchangeRateToBase', 'baseAmountMinor', 'settledAtMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['tripId', 'createdByUid', 'memberUids', 'fromCompanionId', 'toCompanionId', 'currencyCode', 'amountMinor', 'exchangeRateToBase', 'baseAmountMinor', 'note', 'settledAtMillis', 'createdAt', 'updatedAt']) &&
+                         isTripMember(tripId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(tripId) &&
+                         isValidId(settlementId) &&
+                         isValidSettlement(incoming(), tripId) &&
+                         request.auth.uid in existing().memberUids &&
+                         incoming().tripId == existing().tripId &&
+                         incoming().createdByUid == existing().createdByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['fromCompanionId', 'toCompanionId', 'currencyCode', 'amountMinor', 'exchangeRateToBase', 'baseAmountMinor', 'note', 'settledAtMillis', 'updatedAt']) ||
+                           (isTripOwner(tripId) && incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+                         );
+
+        allow delete: if isSignedIn() && isValidId(tripId) && isValidId(settlementId) && request.auth.uid in existing().memberUids;
+      }
+    }
+  }
+}
